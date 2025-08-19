@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能投资顾问系统</title>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            line-height: 1.6;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            display: flex;
+            gap: 20px;
+        }
+        .investor-info, .recommendation {
+            flex: 1;
+            background: #f9f9f9;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        h1, h2 {
+            color: #2c3e50;
+        }
+        .investor-attr {
+            margin-bottom: 10px;
+            padding: 10px;
+            background: #fff;
+            border-radius: 4px;
+        }
+        .product-card {
+            margin-bottom: 15px;
+            padding: 15px;
+            background: #fff;
+            border-radius: 4px;
+            border-left: 4px solid #3498db;
+        }
+        .product-name {
+            font-weight: bold;
+            color: #2980b9;
+            margin-bottom: 5px;
+        }
+        .product-detail {
+            margin-bottom: 3px;
+            font-size: 0.9em;
+        }
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 0;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background: #2980b9;
+        }
+        .loading {
+            display: none;
+            margin: 20px 0;
+            color: #7f8c8d;
+        }
+        .markdown-content {
+            padding: 15px;
+            background: #fff;
+            border-radius: 4px;
+        }
+        .markdown-content h3 {
+            color: #2c3e50;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 5px;
+        }
+        .markdown-content ul, .markdown-content ol {
+            padding-left: 20px;
+        }
+        .markdown-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 15px 0;
+        }
+        .markdown-content th, .markdown-content td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: left;
+        }
+        .markdown-content th {
+            background-color: #f2f2f2;
+        }
+        .risk-level {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        .risk-1 { background: #2ecc71; color: white; }
+        .risk-2 { background: #27ae60; color: white; }
+        .risk-3 { background: #f39c12; color: white; }
+        .risk-4 { background: #e67e22; color: white; }
+        .risk-5 { background: #e74c3c; color: white; }
+        .risk-6 { background: #c0392b; color: white; }
+    </style>
+</head>
+<body>
+    <h1>智能投资顾问系统</h1>
+    
+    <div class="container">
+        <div class="investor-info">
+            <h2>投资者信息</h2>
+            <div id="investor-details">
+                <p>点击按钮获取随机投资者信息</p>
+            </div>
+            <button id="get-investor-btn">获取随机投资者</button>
+            <div class="loading" id="investor-loading">加载中...</div>
+        </div>
+        
+        <div class="recommendation">
+            <h2>投资建议</h2>
+            <div id="recommendation-content">
+                <p>先获取投资者信息，然后生成投资建议</p>
+            </div>
+            <button id="generate-btn" disabled>生成投资建议</button>
+            <div class="loading" id="recommendation-loading">生成建议中，请稍候...</div>
+        </div>
+    </div>
+
+    <script>
+        let currentInvestorData = null;
+        
+        // 获取DOM元素
+        const getInvestorBtn = document.getElementById('get-investor-btn');
+        const generateBtn = document.getElementById('generate-btn');
+        const investorDetails = document.getElementById('investor-details');
+        const recommendationContent = document.getElementById('recommendation-content');
+        const investorLoading = document.getElementById('investor-loading');
+        const recommendationLoading = document.getElementById('recommendation-loading');
+        
+        // 获取随机投资者
+        getInvestorBtn.addEventListener('click', async () => {
+            investorLoading.style.display = 'block';
+            getInvestorBtn.disabled = true;
+            
+            try {
+                const response = await axios.get('/api/get_investor');
+                currentInvestorData = {
+                    investor: response.data.investor,
+                    matched_products: response.data.products.map(p => ({ product: p }))
+                };
+                
+                renderInvestorDetails(response.data.investor, response.data.products);
+                generateBtn.disabled = false;
+            } catch (error) {
+                investorDetails.innerHTML = `<p style="color: red;">获取投资者信息失败: ${error.message}</p>`;
+            } finally {
+                investorLoading.style.display = 'none';
+                getInvestorBtn.disabled = false;
+            }
+        });
+        
+        // 生成投资建议
+        generateBtn.addEventListener('click', async () => {
+            if (!currentInvestorData) return;
+            
+            recommendationLoading.style.display = 'block';
+            generateBtn.disabled = true;
+            
+            try {
+                const response = await axios.post('/api/generate_recommendation', {
+                    investor_data: currentInvestorData
+                });
+                
+                renderRecommendation(response.data.recommendation);
+            } catch (error) {
+                recommendationContent.innerHTML = `<p style="color: red;">生成建议失败: ${error.message}</p>`;
+            } finally {
+                recommendationLoading.style.display = 'none';
+                generateBtn.disabled = false;
+            }
+        });
+        
+        // 渲染投资者详情
+        function renderInvestorDetails(investor, products) {
+            let html = `
+                <div class="investor-attr">
+                    <strong>姓名:</strong> ${investor.name}
+                </div>
+                <div class="investor-attr">
+                    <strong>年龄:</strong> ${investor.age}岁
+                </div>
+                <div class="investor-attr">
+                    <strong>风险等级:</strong> 
+                    <span class="risk-level risk-${investor.risk_level}">${investor.risk_level}/6</span>
+                </div>
+                <div class="investor-attr">
+                    <strong>关注领域:</strong> ${investor.focus_areas.join(', ')}
+                </div>
+                <div class="investor-attr">
+                    <strong>居住地区:</strong> ${investor.region}
+                </div>
+                
+                <h3>匹配产品 (${products.length})</h3>
+            `;
+            
+            products.forEach(product => {
+                html += `
+                    <div class="product-card">
+                        <div class="product-name">${product.name} (${product.code})</div>
+                        <div class="product-detail">
+                            <strong>风险评级:</strong> ${product.risk_rating}/6
+                        </div>
+                        <div class="product-detail">
+                            <strong>投资方向:</strong> ${product.tags.slice(0, 5).join(', ')}
+                        </div>
+                        <div class="product-detail">
+                            <strong>收益分析:</strong> ${product.return_analysis.substring(0, 100)}...
+                        </div>
+                    </div>
+                `;
+            });
+            
+            investorDetails.innerHTML = html;
+            recommendationContent.innerHTML = '<p>点击按钮生成投资建议</p>';
+        }
+        
+        // 渲染投资建议
+        function renderRecommendation(markdownText) {
+            recommendationContent.innerHTML = `
+                <div class="markdown-content">
+                    ${marked.parse(markdownText)}
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>
